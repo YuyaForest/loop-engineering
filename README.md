@@ -19,6 +19,26 @@ request
   └─▶ 最終版の要件定義書全文をチャット上に表示（合格・上限到達に関わらず）
 ```
 
+## スクリーンショット
+
+### LangGraph グラフ構成（ハーネス・ミドルウェア）
+
+`DefaultRubricMiddleware`・`RubricMiddleware`・`SkillsMiddleware`・`model`・`tools` が組み込まれた実行グラフです。
+
+![LangGraph graph with harness middleware](./ss1_graph_harness.png)
+
+### 動作例（`requirement_r1.md` / 1回の校正で未確定率 0.0%）
+
+FastAPI + SQLite を使った学内スタディルーム予約 Web アプリの要件定義を実行し、校正履歴と全文を出力した例です。
+
+![Testing harness output requirement_r1.md](./ss2_testing_harness.png)
+
+### 動作例（`requirement_r3.md` / 未確定率 `1 / 41 = 2.4%`）
+
+曖昧な条項の逐語引用と理由、Tavily 追跡調査の出典・URL、未確定項目数の比率を明示したうえで最終版の全文を表示した例です。
+
+![Requirements harness output requirement_r3.md](./ss3_requirements_harness.png)
+
 ## プロジェクト構成
 
 ```text
