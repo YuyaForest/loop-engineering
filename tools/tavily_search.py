@@ -170,7 +170,7 @@ async def tavily_prompt(challenge_example: str, max_results: int = 5) -> str:
 async def tavily_web_search(query: str, max_results: int = 5) -> str:
     """Run a standard Tavily Web Search (basic, non-pro) for follow-up research during calibration.
 
-    Use this when reviewing and revising requirement_v0.md -> requirement_r1.md / r2.md / r3.md / r4.md / r5.md
+    Use this when reviewing and revising requirement_v0.md -> requirement_r1.md / r2.md / r3.md
     to resolve ambiguities or unconfirmed requirements.
 
     Args:

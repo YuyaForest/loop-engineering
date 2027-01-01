@@ -2,7 +2,7 @@
 
 [`managed-deepagents`](https://github.com/langchain-ai/managed-deepagents-sdk) 上で動作する、`openai:gpt-6-luna` ベースの **要件定義書作成・審査ループ（Verification Loop）エージェント** です。
 
-ビジネス課題を受け取ると、**通常の Tavily Web Search**（Pro / Deep Research ではない `search_depth="basic"`）で調査を行い、**`RubricMiddleware` のハーネス** で審査・校正（最大5回）を繰り返して要件定義書を作成・提示します。
+ビジネス課題を受け取ると、**通常の Tavily Web Search**（Pro / Deep Research ではない `search_depth="basic"`）で調査を行い、**`PerVersionGraderMiddleware`（`openai:gpt-6-luna`）** と審査専用サブエージェント `requirements-grader` のハーネスで各バージョンを審査・校正（最大3回）し、要件定義書を作成・提示します。
 
 ## ワークフロー
 
@@ -10,13 +10,12 @@
 request
   └─▶ agent loop (model: openai:gpt-6-luna <-> tools)
         ├─ 1. tavily_prompt(challenge_example) で初回 Web Search（basic）
-        ├─ 2. 指定様式で requirement_v0.md を UTF-8 保存
+        ├─ 2. requirement_v0.md を UTF-8 保存 ──▶ PerVersionGraderMiddleware が即時審査・コメント返却
         ├─ 3. write_todos で「要件定義の完了とレビュー」を登録（利用可能な場合）
-        └─ 4. 未確定事項を tavily_web_search(query) で追跡調査 → requirement_r1〜r5.md
-  └─▶ grader (RubricMiddleware / max_iterations=5)
-        ├─ pass ──▶ done
-        └─ fail ──▶ retry with feedback（model へ差し戻し）
-  └─▶ 最終版の要件定義書全文をチャット上に表示（合格・上限到達に関わらず）
+        └─ 4. コメントに基づき tavily_web_search(query) で追跡調査 → requirement_r1〜r3.md
+              ├─ 各バージョンの保存直後に PerVersionGraderMiddleware が審査コメントを返却
+              └─ requirement_r3.md 到達時（または PASS 時）は必ず停止し、r4 以降は再審査・修正しない
+  └─▶ 最終版の要件定義書全文・各バージョンの審査コメント履歴をチャット上に表示（校了・上限到達に関わらず）
 ```
 
 ## スクリーンショット
@@ -27,30 +26,24 @@ request
 
 ![LangGraph graph with harness middleware](./ss1_graph_harness.png)
 
-### 動作例（1回の校正 / 未確定の MVP 要件 `0 / 20 = 0.0%`）
+### 動作例（`requirement_r3.md` / 3回の校正上限で停止・各バージョン Grader 審査履歴付き）
 
-FastAPI + SQLite を使った学内スタディルーム予約 Web アプリの要件定義を実行し、確認事項・校正履歴・参照リンクと全文を出力した例です。
+`v0 → r1 → r2 → r3` の各バージョン保存直後に Grader（`openai:gpt-6-luna`）が審査コメントを返し、未確定比率の推移と審査履歴を一覧化したうえで、3回の校正上限到達により `requirement_r3.md` で確実に停止した例です。
 
-![Testing harness output (1 calibration round)](./ss2_testing_harness.png)
-
-### 動作例（校正5回上限到達 / 未確定率 `4 / 20 = 20.0%`・出典 URL 付き）
-
-「未確定要件および修正事項なし」または「校正5回」を上限として厳格に審査し、Tavily 検索クエリ・出典名・実 URL と未確定項目数の比率を明示した例です。
-
-![Requirements harness output (5 calibration rounds with Tavily URLs)](./ss3_requirements_harness.png)
+![Testing harness output (3 calibration rounds with per-version Grader review)](./ss2_testing_harness.png)
 
 ## プロジェクト構成
 
 ```text
 loop-engineering/
-  agent.py                                   # define_deep_agent(...) — name="loop-engineering", model="openai:gpt-6-luna"
+  agent.py                                   # define_deep_agent(...) — name="loop-engineering", model="openai:gpt-6-luna", subagents=[requirements-grader]
   instructions.md                            # 常時ロードされるシステムプロンプト
   tools/
     __init__.py
     tavily_search.py                         # 通常の Tavily Search API ツール (tavily_prompt / tavily_web_search)
   middleware/
     __init__.py
-    requirements_harness.py                  # RubricMiddleware と DefaultRubricMiddleware の定義
+    requirements_harness.py                  # PerVersionGraderMiddleware（各バージョン即時審査・3回上限強制）等の定義
   skills/
     requirements-writer-and-harness/
       SKILL.md                               # 要件定義手順・Rubric・校正上限・特記仕様・テンプレート
@@ -114,8 +107,8 @@ mda dev --no-reload
 
 ### 校正上限・出力ルール
 
-- 校正バージョンは `requirement_v0.md` → `requirement_r1.md` → `requirement_r2.md` → `requirement_r3.md` → `requirement_r4.md` → `requirement_r5.md`
-- レビューの結果未確定要件および修正事項がなく校了となるか、または校正を **5回** 行うまで繰り返す
+- 校正バージョンは `requirement_v0.md` → `requirement_r1.md` → `requirement_r2.md` → `requirement_r3.md`
+- レビューの結果未確定要件および修正事項がなく校了となるか、または校正を **3回** 行うまで繰り返す
 - 各校正回および最終報告で **`未確定項目数 / 全要件項目数 = XX.X%`** を参考値として数値表示し、外部調査の出典には Tavily から取得した実 URL を併記する
 - ルーブリックの通過有無に関わらず、最後に**最終版の要件定義書全文をチャット上に表示**する
 

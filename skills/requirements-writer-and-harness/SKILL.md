@@ -49,15 +49,14 @@ Regardless of whether the rubric check passed or stopped at the calibration cap,
 
 ### 1.6 レビューと校正上限
 
-作成した要件定義書を見返してレビューをしてください。
-レビューの結果、修正事項や未確定要件が残っている場合は、通常の Tavily Web Search (`tavily_web_search`) を使って追跡調査を行い、各要件を適切に修正して再度修正版の要件定義書を作成してください。
-修正版は `requirement_r1.md` と表記してください。
+`requirement_v0.md` および各校正版（`requirement_r1.md`〜`requirement_r3.md`）を保存するたびに、Grader（`PerVersionGraderMiddleware` / `openai:gpt-6-luna`）がその場で自動審査を行い、日本語 Markdown の審査コメントを返却します（必要に応じて審査専用サブエージェント `requirements-grader` を `task` ツールで呼び出すことも可能です）。
+返却された `[Grader 審査コメント]` で未確定要件や修正事項が指摘された場合（`NEEDS_REVISION (要修正)`）は、通常の Tavily Web Search (`tavily_web_search`) を使って追跡調査を行い、コメントを反映した次バージョンを作成してください。
+修正版は `requirement_r1.md`、`requirement_r2.md`、`requirement_r3.md` と表記してください。
 このフローを校正と定義します。
 
-`requirement_r1.md` は再度上記の校正を行い、`requirement_r2.md` を作成してください。
-この構成を、レビューの結果未確定要件および修正事項がなく校了となるか、または校正を5回行う（`requirement_r5.md`）まで繰り返してください。
+この構成を、レビューの結果未確定要件および修正事項がなく校了（`PASS (校了)`）となるか、または校正を3回行う（`requirement_r3.md`）まで繰り返してください。
 この完了条件と回数を、校正上限と定義します。
-各校正回および最終報告では、`未確定項目数 / 全要件項目数 = XX.X%` の形式で未確定率を参考値として数値表示し、`調査結果・校正履歴` には出典名とあわせて Tavily から取得した実 URL を併記してください。
+各校正回および最終報告では、`未確定項目数 / 全要件項目数 = XX.X%` の形式で未確定率を参考値として数値表示し、各バージョンの審査コメント要約および `調査結果・校正履歴`（出典名と Tavily から取得した実 URL）を併記してください。
 
 ### 1.7 特記仕様
 
