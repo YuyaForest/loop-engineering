@@ -83,7 +83,7 @@ MDA_DEV_ORGANIZATION_TAVILY=<your-tavily-api-key>
 ```
 
 - `tools/tavily_search.py` は Tavily Search REST API（`POST https://api.tavily.com/search`）に `Authorization: Bearer <api_key>` ヘッダーで認証します。
-- Windows の古いユーザー環境変数 `TAVILY_API_KEY` との競合を防ぐため、プロジェクト直下の `.env`（`MDA_DEV_ORGANIZATION_TAVILY` → `TAVILY_API_KEY`）を OS 環境変数より優先して読み込みます（`.env` がない実行環境では `os.environ` にフォールバックします）。
+- API キーはプロジェクト直下の `.env`（`MDA_DEV_ORGANIZATION_TAVILY` → `TAVILY_API_KEY` の順）を OS 環境変数より優先して読み込みます（`.env` がない実行環境では `os.environ` の同じ順でフォールバックします）。
 
 ## ローカル実行（`mda dev`）
 
