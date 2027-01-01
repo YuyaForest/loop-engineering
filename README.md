@@ -2,7 +2,7 @@
 
 [`managed-deepagents`](https://github.com/langchain-ai/managed-deepagents-sdk) 上で動作する、`openai:gpt-6-luna` ベースの **要件定義書作成・審査ループ（Verification Loop）エージェント** です。
 
-ビジネス課題を受け取ると、**通常の Tavily Web Search**（Pro / Deep Research ではない `search_depth="basic"`）で調査を行い、**`RubricMiddleware` のハーネス** で審査・校正（最大3回）を繰り返して要件定義書を作成・提示します。
+ビジネス課題を受け取ると、**通常の Tavily Web Search**（Pro / Deep Research ではない `search_depth="basic"`）で調査を行い、**`RubricMiddleware` のハーネス** で審査・校正（最大5回）を繰り返して要件定義書を作成・提示します。
 
 ## ワークフロー
 
@@ -12,8 +12,8 @@ request
         ├─ 1. tavily_prompt(challenge_example) で初回 Web Search（basic）
         ├─ 2. 指定様式で requirement_v0.md を UTF-8 保存
         ├─ 3. write_todos で「要件定義の完了とレビュー」を登録（利用可能な場合）
-        └─ 4. 未確定事項を tavily_web_search(query) で追跡調査 → requirement_r1〜r3.md
-  └─▶ grader (RubricMiddleware / max_iterations=3)
+        └─ 4. 未確定事項を tavily_web_search(query) で追跡調査 → requirement_r1〜r5.md
+  └─▶ grader (RubricMiddleware / max_iterations=5)
         ├─ pass ──▶ done
         └─ fail ──▶ retry with feedback（model へ差し戻し）
   └─▶ 最終版の要件定義書全文をチャット上に表示（合格・上限到達に関わらず）
@@ -27,17 +27,17 @@ request
 
 ![LangGraph graph with harness middleware](./ss1_graph_harness.png)
 
-### 動作例（`requirement_r1.md` / 1回の校正で未確定率 0.0%）
+### 動作例（1回の校正 / 未確定の MVP 要件 `0 / 20 = 0.0%`）
 
-FastAPI + SQLite を使った学内スタディルーム予約 Web アプリの要件定義を実行し、校正履歴と全文を出力した例です。
+FastAPI + SQLite を使った学内スタディルーム予約 Web アプリの要件定義を実行し、確認事項・校正履歴・参照リンクと全文を出力した例です。
 
-![Testing harness output requirement_r1.md](./ss2_testing_harness.png)
+![Testing harness output (1 calibration round)](./ss2_testing_harness.png)
 
-### 動作例（`requirement_r3.md` / 未確定率 `1 / 41 = 2.4%`）
+### 動作例（校正5回上限到達 / 未確定率 `4 / 20 = 20.0%`・出典 URL 付き）
 
-曖昧な条項の逐語引用と理由、Tavily 追跡調査の出典・URL、未確定項目数の比率を明示したうえで最終版の全文を表示した例です。
+「未確定要件および修正事項なし」または「校正5回」を上限として厳格に審査し、Tavily 検索クエリ・出典名・実 URL と未確定項目数の比率を明示した例です。
 
-![Requirements harness output requirement_r3.md](./ss3_requirements_harness.png)
+![Requirements harness output (5 calibration rounds with Tavily URLs)](./ss3_requirements_harness.png)
 
 ## プロジェクト構成
 
@@ -114,9 +114,9 @@ mda dev --no-reload
 
 ### 校正上限・出力ルール
 
-- 校正バージョンは `requirement_v0.md` → `requirement_r1.md` → `requirement_r2.md` → `requirement_r3.md`
-- 未確定要件が全体の概ね **3%未満** になるか、校正を **3回** 行うまで繰り返す
-- 各校正回および最終報告で **`未確定項目数 / 全要件項目数 = XX.X%（上限3%）`** を数値表示し、外部調査の出典には Tavily から取得した実 URL を併記する
+- 校正バージョンは `requirement_v0.md` → `requirement_r1.md` → `requirement_r2.md` → `requirement_r3.md` → `requirement_r4.md` → `requirement_r5.md`
+- レビューの結果未確定要件および修正事項がなく校了となるか、または校正を **5回** 行うまで繰り返す
+- 各校正回および最終報告で **`未確定項目数 / 全要件項目数 = XX.X%`** を参考値として数値表示し、外部調査の出典には Tavily から取得した実 URL を併記する
 - ルーブリックの通過有無に関わらず、最後に**最終版の要件定義書全文をチャット上に表示**する
 
 ## 補足：コード変更後の反映とデプロイ
